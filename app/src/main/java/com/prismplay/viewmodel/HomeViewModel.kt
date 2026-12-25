@@ -1,0 +1,123 @@
+package com.prismplay.viewmodel
+
+import android.content.Context
+import android.net.Uri
+import java.io.File
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.prismplay.data.database.AppDatabase
+import com.prismplay.data.database.WatchHistoryEntity
+import com.prismplay.data.model.FolderItem
+import com.prismplay.data.repository.VideoRepository
+import com.prismplay.domain.model.Video
+import com.prismplay.domain.model.WatchHistory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.launch
+
+class HomeViewModel(
+    private val context: Context,
+    private val repository: VideoRepository
+) : ViewModel() {
+    private val _folders = MutableStateFlow<List<FolderItem>>(emptyList())
+    val folders: StateFlow<List<FolderItem>> = _folders.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val dao = AppDatabase.getDatabase(context).watchHistoryDao()
+    private var watchHistoryJob: Job? = null
+    
+    private val _history = MutableStateFlow<List<WatchHistory>>(emptyList())
+    val history: StateFlow<List<WatchHistory>> = _history.asStateFlow()
+ 
+    val historyMapFlow: StateFlow<Map<String, WatchHistory>> = _history
+        .map { list -> list.associateBy { it.uri } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    init {
+        loadWatchHistory(forceVerify = false)
+    }
+
+    fun loadWatchHistory(forceVerify: Boolean = false) {
+        watchHistoryJob?.cancel()
+        watchHistoryJob = viewModelScope.launch(Dispatchers.IO) {
+            val metadataDao = AppDatabase.getDatabase(context).videoMetadataDao()
+            dao.getAllHistoryFlow().collect { entities ->
+                val allCached = metadataDao.getAllMetadataSync().associateBy { it.uri }
+                val historyList = entities.map { entity ->
+                    val cached = allCached[entity.uri]
+                    WatchHistory(
+                        uri = entity.uri,
+                        lastPositionMs = entity.lastPositionMs,
+                        lastPlayedAt = entity.lastPlayedAt,
+                        videoTitle = entity.videoTitle,
+                        durationMs = cached?.duration ?: 0L,
+                        fileSize = cached?.size ?: 0L
+                    )
+                }
+                if (forceVerify) {
+                    val visibleVideos = repository.getAllVideos()
+                    val visibleUris = visibleVideos.map { it.uri.toString() }.toSet()
+                    _history.value = historyList.filter { item ->
+                        visibleUris.contains(item.uri) || 
+                        item.uri.startsWith("http") || 
+                        (item.uri.startsWith("file://") && File(Uri.parse(item.uri).path ?: "").exists()) ||
+                        (item.uri.startsWith("content://") && !item.uri.contains("media/external/video"))
+                    }
+                } else {
+                    _history.value = historyList
+                }
+            }
+        }
+    }
+
+    fun setWatchStatus(video: Video, position: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.insert(
+                WatchHistoryEntity(
+                    uri = video.uri,
+                    lastPositionMs = position,
+                    lastPlayedAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    fun clearAllHistory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.deleteAll()
+        }
+    }
+
+    fun removeFromHistory(uri: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.deleteHistory(uri)
+        }
+    }
+
+    fun loadFolders() {
+        // No-op: folders are now synced from VideoListViewModel to avoid duplicate MediaStore scans
+    }
+
+    fun syncFolders(videosMap: Map<com.prismplay.domain.model.VideoFolder, List<Video>>) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val mappedFolders = videosMap.map { (folder, videos) ->
+                FolderItem(
+                    name = folder.name,
+                    path = folder.id,
+                    videoCount = videos.size,
+                    thumbnailUri = videos.firstOrNull()?.thumbnailUri?.let { Uri.parse(it) }
+                )
+            }.sortedBy { it.name }
+            _folders.value = mappedFolders
+            _isLoading.value = false
+        }
+    }
+}

@@ -1,0 +1,62 @@
+package com.prismplay.data.database
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+
+@Dao
+interface VideoMetadataDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdate(metadata: CachedVideoMetadata)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdateAll(metadataList: List<CachedVideoMetadata>)
+
+    @Query("SELECT * FROM cached_video_metadata WHERE uri = :uri LIMIT 1")
+    suspend fun getMetadataByUri(uri: String): CachedVideoMetadata?
+
+    @Query("SELECT * FROM cached_video_metadata")
+    suspend fun getAllMetadataSync(): List<CachedVideoMetadata>
+
+    @Query("UPDATE cached_video_metadata SET externalSubtitleUri = :subUri WHERE uri = :videoUri")
+    suspend fun updateExternalSubtitle(videoUri: String, subUri: String?): Int
+
+    @Query("UPDATE cached_video_metadata SET subtitleExt = :ext, subtitleScanned = 1 WHERE uri = :videoUri")
+    suspend fun updateSubtitleScanResult(videoUri: String, ext: String?): Int
+
+    @Query("UPDATE cached_video_metadata SET subtitleExt = NULL, subtitleScanned = 0")
+    suspend fun resetSubtitleScans()
+
+    /** Stores the embedded subtitle format, creating the cache row if it does not exist yet. */
+    suspend fun saveSubtitleScanResult(videoUri: String, ext: String?, size: Long, dateModified: Long, duration: Long) {
+        val updated = updateSubtitleScanResult(videoUri, ext)
+        if (updated == 0) {
+            insertOrUpdate(
+                CachedVideoMetadata(
+                    uri = videoUri,
+                    size = size,
+                    dateModified = dateModified,
+                    duration = duration,
+                    subtitleExt = ext,
+                    subtitleScanned = true
+                )
+            )
+        }
+    }
+
+    suspend fun saveExternalSubtitle(videoUri: String, subUri: String?) {
+        val updated = updateExternalSubtitle(videoUri, subUri)
+        if (updated == 0) {
+            insertOrUpdate(
+                CachedVideoMetadata(
+                    uri = videoUri,
+                    size = 0L,
+                    dateModified = 0L,
+                    duration = 0L,
+                    externalSubtitleUri = subUri
+                )
+            )
+        }
+    }
+}

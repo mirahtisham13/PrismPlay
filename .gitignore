@@ -1,0 +1,20 @@
+# Signing secrets: never publish these
+keystore.properties
+old-leaked-*
+*.jks
+*.keystore
+local.properties
+
+# Build output and caches
+build/
+app/build/
+.gradle/
+.kotlin/
+app/.cxx/
+*.log
+
+# Large prebuilt mpv library: download it separately (see app/libs/Download-mpvlib.md)
+app/libs/*.aar
+
+# Local development log
+update_details.md
