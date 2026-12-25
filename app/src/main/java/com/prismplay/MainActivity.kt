@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -287,12 +288,14 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (_showMediaManagementPrompt.value) {
+                    // Asked once at first start: "All files access" lets PrismPlay move, copy, rename
+                    // and delete videos without Android asking for confirmation each time.
                     androidx.compose.material3.AlertDialog(
                         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
                         onDismissRequest = { _showMediaManagementPrompt.value = false },
-                        title = { androidx.compose.material3.Text("Media Management Permission") },
-                        text = { androidx.compose.material3.Text("PrismPlay requires Media Management permission to allow you to seamlessly rename and delete videos directly from the app.") },
+                        title = { androidx.compose.material3.Text("Allow all files access") },
+                        text = { androidx.compose.material3.Text("Turn on \"All files access\" for PrismPlay once, and moving, copying, renaming and deleting videos will work without asking you again. You can also do this later.") },
                         confirmButton = {
                             androidx.compose.material3.TextButton(
                                 onClick = {
@@ -300,15 +303,41 @@ class MainActivity : ComponentActivity() {
                                     launchMediaManagementIntent()
                                 }
                             ) {
-                                androidx.compose.material3.Text("Allow")
+                                androidx.compose.material3.Text("Open settings")
                             }
                         },
                         dismissButton = {
                             androidx.compose.material3.TextButton(
                                 onClick = { _showMediaManagementPrompt.value = false }
                             ) {
-                                androidx.compose.material3.Text("Cancel")
+                                androidx.compose.material3.Text("Later")
                             }
+                        }
+                    )
+                }
+
+                // Automatic update check (Settings → Updates). Shows the changelog popup once per new version.
+                var startupUpdate by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf<com.prismplay.data.update.UpdateChecker.UpdateInfo?>(null)
+                }
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    val ctx = this@MainActivity
+                    if (com.prismplay.data.update.UpdateChecker.isAutoCheckDue(ctx)) {
+                        val result = com.prismplay.data.update.UpdateChecker.check(ctx)
+                        if (result is com.prismplay.data.update.UpdateChecker.Result.Available &&
+                            result.info.version != com.prismplay.data.update.UpdateChecker.skippedVersion(ctx)
+                        ) {
+                            startupUpdate = result.info
+                        }
+                    }
+                }
+                startupUpdate?.let { info ->
+                    com.prismplay.ui.common.components.UpdateDialog(
+                        info = info,
+                        onDismiss = { startupUpdate = null },
+                        onSkip = {
+                            com.prismplay.data.update.UpdateChecker.skipVersion(this@MainActivity, info.version)
+                            startupUpdate = null
                         }
                     )
                 }
@@ -352,8 +381,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkMediaManagementPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (!android.provider.MediaStore.canManageMedia(this)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !android.os.Environment.isExternalStorageManager()) {
+            val prefs = getSharedPreferences("permissions", MODE_PRIVATE)
+            if (!prefs.getBoolean("asked_all_files_access", false)) {
+                prefs.edit().putBoolean("asked_all_files_access", true).apply()
                 _showMediaManagementPrompt.value = true
             }
         }
@@ -361,12 +392,15 @@ class MainActivity : ComponentActivity() {
 
     private fun launchMediaManagementIntent() {
         try {
-            val intent = Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA).apply {
+            val appIntent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
                 data = Uri.parse("package:$packageName")
             }
-            startActivity(intent)
+            startActivity(
+                if (appIntent.resolveActivity(packageManager) != null) appIntent
+                else Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+            )
         } catch (e: Exception) {
-            Log.e("MainActivity", "Could not open media management settings", e)
+            Log.e("MainActivity", "Could not open all files access settings", e)
         }
     }
 

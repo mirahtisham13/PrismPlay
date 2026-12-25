@@ -20,7 +20,7 @@
 
 PrismPlay plays almost any video file on your phone using the MPV engine, wrapped in a clean, modern interface inspired by iOS. Player controls, buttons and the tab bar are made of **real liquid glass**: they bend, blur and tint whatever is behind them, so the interface feels alive over your videos.
 
-No ads, no tracking, no account and **no internet permission**. Everything stays on your device.
+No ads, no tracking and no account. Your videos, history and settings stay on your device. The only thing PrismPlay uses the internet for is checking GitHub for new versions, which you can turn off in **Settings → Updates**.
 
 ## Screenshots
 
@@ -85,6 +85,7 @@ No ads, no tracking, no account and **no internet permission**. Everything stays
 - Seekbar style, icon size, remaining time, status bar overlay and more
 - **High contrast** and **Reduce motion** options
 - **Export and import** all your settings as a JSON backup
+- **In-app updates**: get a popup with the changelog when a new version is released, or check manually in Settings → Updates
 
 ## Requirements
 

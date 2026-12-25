@@ -198,9 +198,14 @@ fun AppNavigation(
 
                     onNavigateToPlayerInterface = { navController.navigate("player_interface") { launchSingleTop = true } },
                     onNavigateToAbout = { navController.navigate("about") { launchSingleTop = true } },
+                    onNavigateToUpdates = { navController.navigate("updates") { launchSingleTop = true } },
                     onNavigateToLibrary = { destination -> navController.navigateLibrary(destination) },
                     settingsViewModel = settingsViewModel
                 )
+            }
+
+            composable("updates") {
+                com.prismplay.ui.screen.settings.UpdatesSettingsScreen(onNavigateBack = safePopBackStack)
             }
 
             composable("about") {

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3 (2026-12-26)
+
+### New
+- **In-app updates:** a popup with the changelog when a new version is released. Turn it off or check manually in **Settings → Updates**.
+- **One permission for everything:** allow "All files access" once and moving, copying, renaming and deleting never ask for confirmation again.
+
+### Fixed
+- **Renaming or moving** a video, or renaming its folder, keeps its resume position, watch history and chosen subtitle.
+- The **Glass** subtitle style preview now shows the glass look.
+
+### Changed
+- PrismPlay now has internet permission, used only to check GitHub for new versions.
+- APKs are now built automatically on GitHub for each release.
+
 ## 1.2 (2026-12-26)
 
 ### Improved

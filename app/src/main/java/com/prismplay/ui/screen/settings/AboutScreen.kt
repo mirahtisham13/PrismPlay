@@ -67,7 +67,7 @@ fun AboutScreen(
             title = { Text("Privacy Policy") },
             text = {
                 Text(
-                    text = "PrismPlay is a free, open-source video player. It has no internet access and does not collect, store or share any personal data or usage statistics. Everything happens locally on your device.",
+                    text = "PrismPlay is a free, open-source video player. It does not collect, store or share any personal data or usage statistics, and your videos, history and settings never leave your device. The only network request it makes is to GitHub, to check whether a newer version of PrismPlay has been released. You can turn this off in Settings → Updates.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
@@ -113,7 +113,7 @@ fun AboutScreen(
                         icon = Icons.Default.PrivacyTip,
                         iconColor = IosGreen,
                         title = "Privacy Policy",
-                        subtitle = "No internet access, no data collected",
+                        subtitle = "No data collected; only checks GitHub for updates",
                         onClick = { showPrivacyDialog = true }
                     )
                 }

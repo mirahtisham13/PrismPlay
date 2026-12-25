@@ -245,7 +245,14 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch {
             _operationInProgress.value = true
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                if (FileTransferOps.hasAllFilesAccess()) {
+                    // "All files access": delete the files directly, no system confirmation.
+                    val deleted = withContext(Dispatchers.IO) { deleteWithFileApi(context, uris) }
+                    _operationResult.value = if (deleted == uris.size) "Successfully deleted $deleted videos."
+                        else "Deleted $deleted of ${uris.size} videos."
+                    _needsRefresh.value = true
+                    _operationInProgress.value = false
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     val pi = MediaStore.createDeleteRequest(context.contentResolver, uris)
                     pendingAction = PendingFileAction.Delete(uris)
                     _pendingIntentSender.value = pi.intentSender
@@ -255,7 +262,7 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
             } catch (e: Exception) {
                 _operationResult.value = "Delete failed: ${e.localizedMessage}"
             } finally {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && !FileTransferOps.hasAllFilesAccess()) {
                     _operationInProgress.value = false
                 }
                 // For API 30+ we leave progress=true until onPermissionGranted is called
@@ -364,8 +371,19 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
                     
                     val newFolder = java.io.File(oldFolder.parentFile, newName)
                     if (newFolder.exists()) throw IllegalStateException("A folder with this name already exists.")
-                    
+
+                    // Remember each video's current ID so its saved data can follow it.
+                    val oldVideoUris = com.prismplay.data.media.VideoHistoryMigrator.urisInFolder(context, oldFolder.absolutePath)
                     if (oldFolder.renameTo(newFolder)) {
+                        val oldPrefix = oldFolder.absolutePath.trimEnd('/')
+                        val newPrefix = newFolder.absolutePath.trimEnd('/')
+                        oldVideoUris.forEach { (oldPath, oldUri) ->
+                            if (oldPath.startsWith("$oldPrefix/")) {
+                                com.prismplay.data.media.VideoHistoryMigrator.onFileMoved(
+                                    context, oldUri, oldPath, newPrefix + oldPath.removePrefix(oldPrefix)
+                                )
+                            }
+                        }
                         // Scan all files in the new folder to update MediaStore
                         val filesToScan = mutableListOf<String>()
                         fun collectFiles(file: java.io.File) {
@@ -416,8 +434,25 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
 
     // PRIVATE HELPERS
 
+    /** Deletes each video's file and removes it from MediaStore. Returns how many were deleted. */
+    private fun deleteWithFileApi(context: Context, uris: List<Uri>): Int {
+        var count = 0
+        for (uri in uris) {
+            val path = runCatching {
+                context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            }.getOrNull()
+            val file = path?.let { java.io.File(it) }
+            if (file != null && file.exists() && !file.delete()) continue
+            runCatching { context.contentResolver.delete(uri, null, null) }
+            if (path != null) MediaScannerConnection.scanFile(context, arrayOf(path), null, null)
+            count++
+        }
+        return count
+    }
+
     /** Renames the video's file on disk and refreshes MediaStore. Keeps the old extension if none was typed. */
-    private fun renameWithFileApi(context: Context, uri: Uri, newName: String): String {
+    private suspend fun renameWithFileApi(context: Context, uri: Uri, newName: String): String {
         val path = context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
             ?: throw IllegalStateException("Could not find the video file.")
@@ -428,7 +463,8 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
         val target = java.io.File(source.parentFile, finalName)
         if (target.exists()) throw IllegalStateException("A file with this name already exists.")
         if (!source.renameTo(target)) throw IllegalStateException("Android refused to rename the file.")
-        MediaScannerConnection.scanFile(context, arrayOf(source.absolutePath, target.absolutePath), null, null)
+        // New MediaStore ID: carry resume position, history and subtitle choice over.
+        com.prismplay.data.media.VideoHistoryMigrator.onFileMoved(context, uri, source.absolutePath, target.absolutePath)
         return finalName
     }
     private suspend fun executeDeleteApi29(context: Context, uris: List<Uri>) {

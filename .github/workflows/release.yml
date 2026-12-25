@@ -1,0 +1,82 @@
+name: Build release APK
+
+# Builds the signed APK on GitHub and attaches it to the release.
+# Runs when a version tag (v1.3, v1.4, ...) is pushed, or by hand from the Actions tab.
+# The signing key comes from encrypted repository secrets and is deleted after the build.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build, for example v1.3"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Check the tag matches the app version
+        run: |
+          VER="${TAG#v}"
+          grep -q "versionName = \"$VER\"" app/build.gradle.kts || {
+            echo "Tag $TAG does not match versionName in app/build.gradle.kts"; exit 1; }
+
+      - name: Download mpvlib.aar (pinned version, checksum verified)
+        run: |
+          curl -fsSL -o app/libs/mpvlib.aar \
+            https://github.com/SunnyVishnu3/mpvlibAndroid/releases/download/2026-6-1/mpvlib.aar
+          echo "1cc98d7cc263fb4173fdfc46521248c9e8a1bc7a2035dbf836b290e4a0e5f1db  app/libs/mpvlib.aar" | sha256sum -c -
+
+      - name: Set up the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "Signing secrets are missing"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Build
+        run: bash ./gradlew assembleRelease --no-daemon
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" keystore.properties
+
+      - name: Publish to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${TAG#v}"
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          # Release notes = this version's section of CHANGELOG.md
+          awk -v v="$VER" 'index($0, "## " v " ") == 1 {f=1; next} /^## / {f=0} f' CHANGELOG.md > notes.md
+          printf '\n**Install:** download `%s` below. It updates the previous version in place. Requires Android 8.0+ on an arm64 device.\n' "$(basename "$APK")" >> notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "PrismPlay $VER" --notes-file notes.md --latest
+          fi

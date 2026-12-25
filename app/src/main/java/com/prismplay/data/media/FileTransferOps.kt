@@ -164,8 +164,8 @@ object FileTransferOps {
                     copyFileWithProgress(sourceFile, destFile, isCancelled, onProgress)
                     if (!sourceFile.delete()) Log.w("FileTransferOps", "Copied but could not delete ${sourceFile.path}")
                 }
-                triggerMediaScanFast(context, destFile.absolutePath)
-                triggerMediaScanFast(context, sourceFile.absolutePath)
+                // New MediaStore ID: carry resume position, history and subtitle choice over.
+                VideoHistoryMigrator.onFileMoved(context, sourceVideo.uri, sourceFile.absolutePath, destFile.absolutePath)
                 onProgress(100)
                 return@withContext Result.success(MoveResult(destFile.absolutePath, true))
             }

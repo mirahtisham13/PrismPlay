@@ -1,5 +1,6 @@
 package com.prismplay.ui.common
 
+import androidx.compose.ui.graphics.Brush
 import com.prismplay.ui.common.components.playerSheetBackground
 import com.prismplay.ui.common.components.LiquidGlassSwitch
 
@@ -678,9 +679,17 @@ private fun SubtitleLivePreviewCard(playbackSettings: PlaybackSettings) {
             contentAlignment = Alignment.Center
         ) {
             val bgModifier = when (playbackSettings.subtitleBgStyle) {
+                // Same look as the liquid glass subtitle background over a dark scene:
+                // a smoky translucent plate with a light glass rim.
                 1 -> Modifier
-                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.08f))
+                        ),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .border(0.75.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                 2 -> Modifier
                     .background(Color.Black, RoundedCornerShape(6.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp)

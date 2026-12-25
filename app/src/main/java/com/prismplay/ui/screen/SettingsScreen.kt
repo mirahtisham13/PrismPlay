@@ -72,6 +72,7 @@ fun SettingsScreen(
     onNavigateToPlayerInterface: () -> Unit = {},
     onNavigateToGestures: () -> Unit = {},
     onNavigateToAbout: () -> Unit = {},
+    onNavigateToUpdates: () -> Unit = {},
     onNavigateToLibrary: (LibraryDestination) -> Unit = {},
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
@@ -251,9 +252,10 @@ fun SettingsScreen(
         val showGestures = settingMatches(query, settingsPlayer, "Gestures & Taps", "Customize swipe and tap behaviors")
         val showPlayerInterface = settingMatches(query, settingsPlayer, "Player Interface", "Manage player layout and visibility")
         val showAbout = settingMatches(query, "General", "About", "Version, developer information, legal docs")
+        val showUpdates = settingMatches(query, "General", "Updates", "Check for new versions automatically or now")
         val showBackup = settingMatches(query, "Privacy & data", "Backup", "Export or import settings")
         val showErrorLogs = isDeveloperMode && settingMatches(query, settingsDeveloper, stringResource(R.string.settings_error_logs), stringResource(R.string.settings_error_logs_desc))
-        val hasMatches = showDisplay || showThumbnails || showGestures || showPlayerInterface || showAbout || showBackup || showErrorLogs
+        val hasMatches = showDisplay || showThumbnails || showGestures || showPlayerInterface || showAbout || showUpdates || showBackup || showErrorLogs
 
         Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -386,17 +388,29 @@ fun SettingsScreen(
                 }
             }
 
-            if (showAbout) {
+            if (showAbout || showUpdates) {
                 settingsSection("General") {
                     item(key = "settings_about_group") {
                         SettingsGroupCard {
-                            SettingsItemRow(
-                                icon = Icons.Default.Info,
-                                iconColor = IosGray,
-                                title = "About",
-                                subtitle = "Version, developer information, legal docs",
-                                onClick = onNavigateToAbout
-                            )
+                            if (showUpdates) {
+                                SettingsItemRow(
+                                    icon = Icons.Default.SystemUpdate,
+                                    iconColor = IosGreen,
+                                    title = "Updates",
+                                    subtitle = "Check for new versions automatically or now",
+                                    onClick = onNavigateToUpdates
+                                )
+                            }
+                            if (showUpdates && showAbout) SettingsDivider()
+                            if (showAbout) {
+                                SettingsItemRow(
+                                    icon = Icons.Default.Info,
+                                    iconColor = IosGray,
+                                    title = "About",
+                                    subtitle = "Version, developer information, legal docs",
+                                    onClick = onNavigateToAbout
+                                )
+                            }
                         }
                     }
                 }
