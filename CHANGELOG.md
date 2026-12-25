@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2 (2026-12-26)
+
+### Improved
+- **Liquid glass progress bar:** the seek bar is white inside a dark glass capsule, matching the other glass controls (Standard, Thick and Slim styles).
+- **Liquid glass subtitles:** the "Glass" subtitle background is now real liquid glass, darkened so text stays readable.
+- **Time and battery overlay:** sits at the top edge in small, dark liquid glass boxes, with a green charging icon.
+
 ## 1.1 (2026-12-25)
 
 ### Fixed

@@ -1,6 +1,7 @@
 package com.prismplay.ui.common.components
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -48,3 +49,21 @@ fun playerOptionColor(): Color {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     return if (dark) Color(0xFF2C2C2E).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.95f)
 }
+
+/**
+ * Dark liquid glass for small labels over the video (time/battery overlay, subtitles).
+ * The video bends through the glass, and a dark layer on top keeps white text readable.
+ * Falls back to a plain dark fill when glass is off or not supported.
+ */
+@Composable
+fun Modifier.playerDarkGlass(shape: Shape, darkness: Float = 0.40f): Modifier =
+    this
+        .liquidGlass(
+            shape = shape,
+            fallback = Color.Black.copy(alpha = 0.50f),
+            tint = Color.Black,
+            style = LocalLiquidGlassConfig.current.controlsStyle,
+            castShadow = false
+        )
+        .background(Color.Black.copy(alpha = darkness), shape)
+        .clip(shape)

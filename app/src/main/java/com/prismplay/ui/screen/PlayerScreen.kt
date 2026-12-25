@@ -39,7 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.prismplay.player.engine.MPVSurfaceView
 import com.prismplay.player.engine.MPVTextureView
 import com.prismplay.ui.common.components.LocalLiquidBackdrop
-import com.prismplay.ui.common.components.liquidGlass
+import com.prismplay.ui.common.components.playerDarkGlass
 import com.prismplay.ui.common.components.LocalLiquidGlassConfig
 import com.prismplay.ui.common.components.supported
 import com.prismplay.data.repository.GlassStyle
@@ -1406,18 +1406,8 @@ fun PlayerScreen(
  * used for the time and battery/clock overlay. Falls back to a dark fill without glass.
  */
 @Composable
-private fun Modifier.topTabGlass(): Modifier {
-    val shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
-    return this
-        .liquidGlass(
-            shape = shape,
-            fallback = Color.Black.copy(alpha = 0.45f),
-            tint = Color.Black,
-            style = LocalLiquidGlassConfig.current.controlsStyle,
-            castShadow = false
-        )
-        .clip(shape)
-}
+private fun Modifier.topTabGlass(): Modifier =
+    playerDarkGlass(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
 
 @Composable
 private fun PersistentTopBar(
@@ -1475,7 +1465,7 @@ private fun PersistentTopBar(
                 .align(Alignment.TopStart)
                 .padding(start = 16.dp)
                 .topTabGlass()
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1502,7 +1492,7 @@ private fun PersistentTopBar(
                     .align(Alignment.TopEnd)
                     .padding(end = 16.dp)
                     .topTabGlass()
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1511,8 +1501,8 @@ private fun PersistentTopBar(
                     if (isCharging) {
                         Icon(
                             imageVector = Icons.Rounded.Bolt,
-                            contentDescription = null,
-                            tint = Color.White,
+                            contentDescription = "Charging",
+                            tint = Color(0xFF34C759),
                             modifier = Modifier.size(14.dp)
                         )
                     }

@@ -3,6 +3,7 @@ package com.prismplay.ui.common
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import com.prismplay.ui.common.components.playerDarkGlass
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -270,7 +271,11 @@ fun ComposeSubtitleOverlay(
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .padding(vertical = 2.dp)
-                                .background(color = bgColor, shape = RoundedCornerShape(8.dp))
+                                .then(
+                                    // "Glass" style: real liquid glass, darkened so the text stays readable.
+                                    if (bgStyle == 1) Modifier.playerDarkGlass(RoundedCornerShape(8.dp))
+                                    else Modifier.background(color = bgColor, shape = RoundedCornerShape(8.dp))
+                                )
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         )
 

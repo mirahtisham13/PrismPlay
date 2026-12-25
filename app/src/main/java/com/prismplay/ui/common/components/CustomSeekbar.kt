@@ -1,6 +1,9 @@
 package com.prismplay.ui.common.components
 
 import androidx.compose.animation.core.Animatable
+import com.prismplay.data.repository.GlassStyle
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -51,7 +54,12 @@ fun CustomSeekbar(
 ) {
     val safeDuration = duration.coerceAtLeast(0.1f)
     val safePosition = position.coerceIn(0f, safeDuration)
-    val primaryColor = MaterialTheme.colorScheme.primary
+    // With liquid glass on, the bar sits in a dark glass capsule and is drawn in white, like the
+    // other glass controls. Without glass it keeps the accent colour.
+    val useGlass = LocalLiquidBackdrop.current != null &&
+        LocalLiquidGlassConfig.current.controlsStyle.supported() != GlassStyle.SOLID
+    val glassCapsule = useGlass && seekbarStyle.lowercase() != "wavy"
+    val primaryColor = if (useGlass) Color.White else MaterialTheme.colorScheme.primary
 
     var isScrubbing by remember { mutableStateOf(false) }
     var latestInteractionPos by remember { mutableFloatStateOf(safePosition) }
@@ -118,6 +126,25 @@ fun CustomSeekbar(
             },
         contentAlignment = Alignment.Center
     ) {
+        if (glassCapsule) {
+            val capsuleHeight = when (seekbarStyle.lowercase()) {
+                "thick" -> 22.dp
+                "slim" -> 20.dp
+                else -> 14.dp
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(capsuleHeight)
+                    .playerDarkGlass(CircleShape, darkness = 0.30f)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = if (glassCapsule) 4.dp else 0.dp),
+            contentAlignment = Alignment.Center
+        ) {
         when (seekbarStyle.lowercase()) {
             "wavy" -> {
                 SquigglySeekbarCanvas(
@@ -161,6 +188,7 @@ fun CustomSeekbar(
                     primaryColor = primaryColor
                 )
             }
+        }
         }
     }
 }
