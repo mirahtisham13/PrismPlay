@@ -157,6 +157,47 @@ class PlayerViewModel(
         play()
     }
 
+    // Last opened video + playlist, so the player can come back after Android closes the app
+    // in the background (the screen is restored, but everything held in memory is gone).
+    private val sessionPrefs by lazy {
+        getApplication<Application>().getSharedPreferences("player_session", Context.MODE_PRIVATE)
+    }
+    private var surfaceAvailable = false
+    private var startPausedOnLoad = false
+
+    private fun saveSession(uri: Uri) {
+        sessionPrefs.edit()
+            .putString("uri", uri.toString())
+            .putString("playlist", _playlist.value.joinToString("\n"))
+            .apply()
+    }
+
+    /** Called by the player screen when its video surface exists. */
+    fun onSurfaceReady() {
+        surfaceAvailable = true
+        loadVideoIfNeeded()
+    }
+
+    /**
+     * Puts back the last video when the player screen is shown without one (after Android
+     * closed the app in the background). It reopens paused at the saved position.
+     * Returns false when there is nothing to restore.
+     */
+    fun restoreLastSession(library: List<Video>): Boolean {
+        if (_currentUri.value != null) return true
+        val uriString = sessionPrefs.getString("uri", null) ?: return false
+        val playlist = sessionPrefs.getString("playlist", "").orEmpty()
+            .split("\n").filter { it.isNotBlank() }.map(Uri::parse)
+        val byUri = library.associateBy { it.uri }
+        if (playlist.isNotEmpty() && playlist.all { byUri.containsKey(it.toString()) }) {
+            setQueue(playlist.map { byUri.getValue(it.toString()) })
+        }
+        startPausedOnLoad = true
+        prepareVideo(Uri.parse(uriString), playlist)
+        if (surfaceAvailable) loadVideoIfNeeded()
+        return true
+    }
+
     private val playerPrefs by lazy {
         getApplication<Application>().getSharedPreferences("player_settings_prefs", Context.MODE_PRIVATE)
     }
@@ -452,6 +493,7 @@ class PlayerViewModel(
         Log.d("PlayerViewModel", "Preparing video URI: $uri, playlist size: ${playlistUris.size}")
         _currentUri.value = uri
         _playlist.value = playlistUris
+        saveSession(uri)
 
         _preFetchedMetadata.value = null
         viewModelScope.launch {
@@ -505,6 +547,11 @@ class PlayerViewModel(
             Log.d("PlayerViewModel", "Loading prepared media into engine: $uri")
             playerEngine.loadVideo(uri)
             isVideoLoaded = true
+            if (startPausedOnLoad) {
+                // Restored after the app was closed in the background: stay paused like before.
+                startPausedOnLoad = false
+                playerEngine.pause()
+            }
 
             // Reset subtitle delay for each new video. Delay is per-video, not persistent
             viewModelScope.launch {
@@ -565,6 +612,7 @@ class PlayerViewModel(
         savePlaybackProgress()
         Log.d("PlayerViewModel", "Changing video to: $uri")
         _currentUri.value = uri
+        saveSession(uri)
 
         _preFetchedMetadata.value = null
         viewModelScope.launch {

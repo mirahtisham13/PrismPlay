@@ -1,5 +1,7 @@
 package com.prismplay.ui.navigation
 
+import kotlinx.coroutines.flow.first
+
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -299,6 +301,16 @@ fun AppNavigation(
 
             composable("player") {
                 val playerVm = playerViewModel()
+                // Android may close the app while it's in the background; the player screen then comes
+                // back without a video. Put the last one back, or leave the player if there is none.
+                LaunchedEffect(Unit) {
+                    if (playerVm.currentUri.value == null) {
+                        val library = kotlinx.coroutines.withTimeoutOrNull(3_000) {
+                            videoListViewModel.videosFlat.first { it.isNotEmpty() }
+                        } ?: videoListViewModel.videosFlat.value
+                        if (!playerVm.restoreLastSession(library)) navController.popBackStack()
+                    }
+                }
                 val playbackState by playerVm.playbackState.collectAsStateWithLifecycle()
                 val isPlaying by playerVm.isPlaying.collectAsStateWithLifecycle()
                 val currentPosition by playerVm.currentPosition.collectAsStateWithLifecycle()
@@ -358,7 +370,7 @@ fun AppNavigation(
                         playerVm.savePlaybackProgress()
                         safePopBackStack()
                     },
-                    onSurfaceReady = { playerVm.loadVideoIfNeeded() },
+                    onSurfaceReady = { playerVm.onSurfaceReady() },
                     onSaveBrightness = { playerVm.saveBrightness(it) },
                     onSaveVolume = { playerVm.saveVolume(it) },
                     seekBarStyle = seekBarStyle,

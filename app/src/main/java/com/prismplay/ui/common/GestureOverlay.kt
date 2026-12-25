@@ -1,5 +1,8 @@
 package com.prismplay.ui.common
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import kotlin.math.roundToInt
 import com.prismplay.ui.common.components.playerHudGlass
 import android.app.Activity
 import android.content.Context
@@ -160,6 +163,52 @@ fun GestureOverlay(
     val onSetPlaybackSpeedState = rememberUpdatedState(onSetPlaybackSpeed)
     val onSaveBrightnessState = rememberUpdatedState(onSaveBrightness)
     val onSaveVolumeState = rememberUpdatedState(onSaveVolume)
+
+    // Phone volume buttons: change the volume the same way the swipe does and show the player's bar.
+    DisposableEffect(Unit) {
+        PlayerVolumeKeys.active = true
+        onDispose { PlayerVolumeKeys.active = false }
+    }
+    LaunchedEffect(Unit) {
+        PlayerVolumeKeys.presses.collect { direction ->
+            val boostOn = audioBoosterEnabledState.value
+            val sysVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            var level = if (boostOn && sysVol >= maxVolume) {
+                1.0f + (audioBoostVolumeState.value - 100) / 100f
+            } else {
+                sysVol.toFloat() / maxVolume.coerceAtLeast(1)
+            }
+            val systemStep = 1f / maxVolume.coerceAtLeast(1)
+            // One system step below 100%, 10% steps in the boost range above it.
+            level = if (direction > 0) {
+                if (level < 0.999f) (level + systemStep).coerceAtMost(1f)
+                else if (boostOn) (level + 0.10f).coerceAtMost(2f) else 1f
+            } else {
+                if (level > 1.001f) (level - 0.10f).coerceAtLeast(1f)
+                else (level - systemStep).coerceAtLeast(0f)
+            }
+            if (level <= 1.0f) {
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(level * maxVolume).coerceIn(0, maxVolume), 0)
+                if (boostOn) onSetAudioBoostVolumeState.value(100)
+            } else {
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, maxVolume, 0)
+                onSetAudioBoostVolumeState.value((100 + (level - 1f) * 100).roundToInt().coerceIn(100, 200))
+            }
+            currentVolumeFloat = level
+            currentVolumePercent = (level * 100).roundToInt()
+            isMutedState = false
+            onShowMuteIcon(false)
+            showBrightnessIndicator = false
+            showVolumeIndicator = true
+            volumeHideJob?.cancel()
+            volumeHideJob = launch {
+                delay(1000L)
+                showVolumeIndicator = false
+                onSaveVolumeState.value(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
+            }
+        }
+    }
+
     val onControlsVisibleChangedState = rememberUpdatedState(onControlsVisibleChanged)
     val playbackSettingsState = rememberUpdatedState(playbackSettings)
 
@@ -668,7 +717,6 @@ fun GestureOverlay(
                 .align(Alignment.CenterStart)
                 .padding(start = 48.dp)
         ) {
-            val isBoosted = currentVolumePercent > 100
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -676,8 +724,7 @@ fun GestureOverlay(
                     .playerHudGlass(RoundedCornerShape(20.dp), fallbackAlpha = 0.45f)
                     .border(
                         0.5.dp,
-                        if (isBoosted) MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
-                        else Color.White.copy(alpha = 0.25f),
+                        Color.White.copy(alpha = 0.25f),
                         RoundedCornerShape(20.dp)
                     )
                     .padding(vertical = 14.dp, horizontal = 5.dp)
@@ -689,7 +736,7 @@ fun GestureOverlay(
                         else -> Icons.AutoMirrored.Rounded.VolumeUp
                     },
                     contentDescription = "Volume",
-                    tint = if (isBoosted) MaterialTheme.colorScheme.error else VolumeBlue,
+                    tint = VolumeBlue,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -700,21 +747,40 @@ fun GestureOverlay(
                         .clip(RoundedCornerShape(5.dp))
                         .background(Color.White.copy(alpha = 0.22f))
                 ) {
+                    // Normal volume (up to 100%) in blue; only the boosted part above 100% in red.
                     val maxVolumeVal = if (audioBoosterEnabledState.value) 2.0f else 1.0f
-                    val volumeFraction = (currentVolumePercent / 100f) / maxVolumeVal
+                    val level = currentVolumePercent / 100f
+                    val baseFraction = (level.coerceAtMost(1f) / maxVolumeVal).coerceIn(0f, 1f)
+                    val boostFraction = ((level - 1f).coerceAtLeast(0f) / maxVolumeVal).coerceIn(0f, 1f - baseFraction)
+                    val boostTop = MaterialTheme.colorScheme.error
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(volumeFraction.coerceIn(0f, 1f))
-                            .background(
-                                if (isBoosted) Brush.verticalGradient(
-                                    colors = listOf(MaterialTheme.colorScheme.error, Color(0xFFFF5252))
+                            .fillMaxSize()
+                            .drawBehind {
+                                val baseHeight = size.height * baseFraction
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        listOf(VolumeBlue, VolumeBlue.copy(alpha = 0.7f)),
+                                        startY = size.height - baseHeight,
+                                        endY = size.height
+                                    ),
+                                    topLeft = Offset(0f, size.height - baseHeight),
+                                    size = Size(size.width, baseHeight)
                                 )
-                                else Brush.verticalGradient(
-                                    colors = listOf(VolumeBlue, VolumeBlue.copy(alpha = 0.7f))
-                                )
-                            )
-                            .align(Alignment.BottomStart)
+                                if (boostFraction > 0f) {
+                                    val boostHeight = size.height * boostFraction
+                                    val top = size.height - baseHeight - boostHeight
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            listOf(boostTop, Color(0xFFFF5252)),
+                                            startY = top,
+                                            endY = top + boostHeight
+                                        ),
+                                        topLeft = Offset(0f, top),
+                                        size = Size(size.width, boostHeight)
+                                    )
+                                }
+                            }
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -722,7 +788,7 @@ fun GestureOverlay(
                     text = "$currentVolumePercent%",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isBoosted) MaterialTheme.colorScheme.error else Color.White,
+                    color = Color.White,
                     textAlign = TextAlign.Center,
                     fontSize = 10.sp
                 )

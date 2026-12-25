@@ -39,6 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.prismplay.player.engine.MPVSurfaceView
 import com.prismplay.player.engine.MPVTextureView
 import com.prismplay.ui.common.components.LocalLiquidBackdrop
+import com.prismplay.ui.common.components.liquidGlass
 import com.prismplay.ui.common.components.LocalLiquidGlassConfig
 import com.prismplay.ui.common.components.supported
 import com.prismplay.data.repository.GlassStyle
@@ -803,7 +804,6 @@ fun PlayerScreen(
                                 .align(Alignment.TopCenter)
                                 .statusBarsPadding()
                                 .fillMaxWidth()
-                                .padding(top = 2.dp)
                         ) {
                             PersistentTopBar(
                                 duration = duration,
@@ -1401,6 +1401,24 @@ fun PlayerScreen(
     }
 }
 
+/**
+ * Liquid glass tab hanging from the top edge of the screen (flat top, rounded bottom),
+ * used for the time and battery/clock overlay. Falls back to a dark fill without glass.
+ */
+@Composable
+private fun Modifier.topTabGlass(): Modifier {
+    val shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
+    return this
+        .liquidGlass(
+            shape = shape,
+            fallback = Color.Black.copy(alpha = 0.45f),
+            tint = Color.Black,
+            style = LocalLiquidGlassConfig.current.controlsStyle,
+            castShadow = false
+        )
+        .clip(shape)
+}
+
 @Composable
 private fun PersistentTopBar(
     duration: Long,
@@ -1456,9 +1474,8 @@ private fun PersistentTopBar(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = 16.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 3.dp, vertical = 1.dp)
+                .topTabGlass()
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1472,7 +1489,7 @@ private fun PersistentTopBar(
                 }
                 Text(
                     text = "${formatTime(currentPosition)} / $timeStr",
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -1484,9 +1501,8 @@ private fun PersistentTopBar(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(end = 16.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 3.dp, vertical = 1.dp)
+                    .topTabGlass()
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1502,14 +1518,14 @@ private fun PersistentTopBar(
                     }
                     Text(
                         text = "$batteryPercentage%",
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = currentTime,
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )

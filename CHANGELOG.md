@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1 (2026-12-25)
+
+### Fixed
+- **Move and copy** now work into any folder. PrismPlay asks once for "All files access".
+- **Renaming** no longer asks for confirmation every time (with All files access). The file extension is kept.
+- **Rename box** is now clearly visible in dark mode, with the keyboard opening right away.
+- **Tap to seek** no longer works while the controls are locked.
+- **Player reopens on the right video** after Android closes the app in the background, paused where you left it.
+
+### Improved
+- **Volume buttons** show PrismPlay's own volume bar while a video plays, including boost above 100%.
+- **Volume boost:** only the part above 100% is shown in red.
+- **Player settings menu:** brighter option cards; the Info tab now matches the other tabs.
+- **Time and battery overlay** sits at the top edge with a liquid glass background.
+
 ## 1.0 (2026-12-25)
 
 First release of PrismPlay.

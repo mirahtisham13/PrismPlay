@@ -132,9 +132,19 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
                             fileProgressPercentage = progress
                         )
                     }
+                    val error = result.exceptionOrNull()
                     if (result.isSuccess) {
                         successCount++
+                    } else if (error is SecurityException && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        // Android wants the user to confirm changing this file: ask once for the rest.
+                        val remaining = videos.drop(index)
+                        pendingAction = PendingFileAction.Move(remaining, destRelativePath)
+                        _pendingIntentSender.value = MediaStore.createWriteRequest(
+                            context.contentResolver, remaining.map { it.uri }
+                        ).intentSender
+                        break
                     } else {
+                        Log.w("FileOperationsViewModel", "Move failed for ${video.path}", error)
                         failCount++
                     }
                 } catch (e: android.app.RecoverableSecurityException) {
@@ -211,6 +221,7 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
                     if (result.isSuccess) {
                         successCount++
                     } else {
+                        Log.w("FileOperationsViewModel", "Copy failed for ${video.path}", result.exceptionOrNull())
                         failCount++
                     }
                 } catch (e: Exception) {
@@ -312,7 +323,13 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch {
             _operationInProgress.value = true
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                if (FileTransferOps.hasAllFilesAccess()) {
+                    // "All files access": rename the file itself, no system confirmation needed.
+                    val finalName = withContext(Dispatchers.IO) { renameWithFileApi(context, uri, newName) }
+                    _operationResult.value = "Renamed to \"$finalName\" successfully."
+                    _needsRefresh.value = true
+                    _operationInProgress.value = false
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     // API 30+: request write permission first
                     val pi = MediaStore.createWriteRequest(context.contentResolver, listOf(uri))
                     pendingAction = PendingFileAction.Rename(uri, newName)
@@ -398,6 +415,22 @@ class FileOperationsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     // PRIVATE HELPERS
+
+    /** Renames the video's file on disk and refreshes MediaStore. Keeps the old extension if none was typed. */
+    private fun renameWithFileApi(context: Context, uri: Uri, newName: String): String {
+        val path = context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?: throw IllegalStateException("Could not find the video file.")
+        val source = java.io.File(path)
+        val ext = source.extension
+        val finalName = if (ext.isNotEmpty() && !newName.endsWith(".$ext", ignoreCase = true)) "$newName.$ext" else newName
+        if (finalName.contains('/')) throw IllegalArgumentException("Name can't contain \"/\".")
+        val target = java.io.File(source.parentFile, finalName)
+        if (target.exists()) throw IllegalStateException("A file with this name already exists.")
+        if (!source.renameTo(target)) throw IllegalStateException("Android refused to rename the file.")
+        MediaScannerConnection.scanFile(context, arrayOf(source.absolutePath, target.absolutePath), null, null)
+        return finalName
+    }
     private suspend fun executeDeleteApi29(context: Context, uris: List<Uri>) {
         withContext(Dispatchers.IO) {
             val failedUris = mutableListOf<Uri>()

@@ -230,29 +230,56 @@ fun VideoListScreen(
         fileOpsViewModel.clearPendingIntentSender()
     }
 
-    // Folder rename on Android 11+ uses the File API, which needs "All files access".
-    var pendingFolderRename by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // Moving, copying and renaming on Android 11+ use the File API, which needs "All files access".
+    // pendingAllFilesAction runs once access is granted; allFilesFallback runs on "Not now" (if any).
+    var pendingAllFilesAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var allFilesFallback by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var allFilesReason by remember { mutableStateOf("") }
     var showAllFilesAccessDialog by remember { mutableStateOf(false) }
+    // After "Not now" once, later renames go straight to the system confirmation.
+    var allFilesDeclined by rememberSaveable { mutableStateOf(false) }
+    fun withAllFilesAccess(reason: String, fallback: (() -> Unit)? = null, action: () -> Unit) {
+        if (hasAllFilesAccess()) {
+            action()
+        } else if (fallback != null && allFilesDeclined) {
+            fallback()
+        } else {
+            pendingAllFilesAction = action
+            allFilesFallback = fallback
+            allFilesReason = reason
+            showAllFilesAccessDialog = true
+        }
+    }
     val allFilesAccessLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
-        val rename = pendingFolderRename
-        pendingFolderRename = null
-        if (rename != null && hasAllFilesAccess()) {
-            fileOpsViewModel.renameFolder(context, rename.first, rename.second)
-        } else if (rename != null) {
-            Toast.makeText(context, "All files access is needed to rename folders.", Toast.LENGTH_SHORT).show()
+        val action = pendingAllFilesAction
+        val fallback = allFilesFallback
+        pendingAllFilesAction = null
+        allFilesFallback = null
+        when {
+            action == null -> Unit
+            hasAllFilesAccess() -> action()
+            fallback != null -> fallback()
+            else -> Toast.makeText(context, "All files access is needed for this.", Toast.LENGTH_SHORT).show()
         }
     }
 
     if (showAllFilesAccessDialog) {
+        val dismiss = {
+            showAllFilesAccessDialog = false
+            pendingAllFilesAction = null
+            allFilesFallback = null
+        }
         AlertDialog(
-            onDismissRequest = {
-                showAllFilesAccessDialog = false
-                pendingFolderRename = null
-            },
+            onDismissRequest = dismiss,
             title = { Text("Allow all files access") },
-            text = { Text("Android only lets apps rename folders with \"All files access\". Turn it on for PrismPlay on the next screen, then come back.") },
+            text = {
+                Text(
+                    "$allFilesReason Turn on \"All files access\" for PrismPlay on the next screen, then come back. " +
+                        "You only need to do this once."
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showAllFilesAccessDialog = false
@@ -261,9 +288,13 @@ fun VideoListScreen(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    showAllFilesAccessDialog = false
-                    pendingFolderRename = null
-                }) { Text("Cancel") }
+                    val fallback = allFilesFallback
+                    dismiss()
+                    if (fallback != null) {
+                        allFilesDeclined = true
+                        fallback()
+                    }
+                }) { Text(if (allFilesFallback != null) "Not now" else "Cancel") }
             }
         )
     }
@@ -533,14 +564,20 @@ fun VideoListScreen(
                         onClearSelection = { selectedFolders = emptySet() },
                         onMove = {
                             if (selectedUris.isNotEmpty()) {
-                                storageExplorerUris = selectedUris
-                                storageExplorerOp = "MOVE"
+                                val uris = selectedUris
+                                withAllFilesAccess("Android only lets PrismPlay move videos to any folder with \"All files access\".") {
+                                    storageExplorerUris = uris
+                                    storageExplorerOp = "MOVE"
+                                }
                             }
                         },
                         onCopy = {
                             if (selectedUris.isNotEmpty()) {
-                                storageExplorerUris = selectedUris
-                                storageExplorerOp = "COPY"
+                                val uris = selectedUris
+                                withAllFilesAccess("Android only lets PrismPlay copy videos to any folder with \"All files access\".") {
+                                    storageExplorerUris = uris
+                                    storageExplorerOp = "COPY"
+                                }
                             }
                         },
                         onDelete = {
@@ -592,14 +629,20 @@ fun VideoListScreen(
                         selectedVideos = selectedVideos,
                         onMove = {
                             if (selectedUris.isNotEmpty()) {
-                                storageExplorerUris = selectedUris
-                                storageExplorerOp = "MOVE"
+                                val uris = selectedUris
+                                withAllFilesAccess("Android only lets PrismPlay move videos to any folder with \"All files access\".") {
+                                    storageExplorerUris = uris
+                                    storageExplorerOp = "MOVE"
+                                }
                             }
                         },
                         onCopy = {
                             if (selectedUris.isNotEmpty()) {
-                                storageExplorerUris = selectedUris
-                                storageExplorerOp = "COPY"
+                                val uris = selectedUris
+                                withAllFilesAccess("Android only lets PrismPlay copy videos to any folder with \"All files access\".") {
+                                    storageExplorerUris = uris
+                                    storageExplorerOp = "COPY"
+                                }
                             }
                         },
                         onDelete = {
@@ -998,11 +1041,10 @@ fun VideoListScreen(
                     } else {
                         (videosByFolder[folder] ?: emptyList()).firstOrNull()?.path?.substringBeforeLast("/")
                     }
-                    if (folderPath != null && hasAllFilesAccess()) {
-                        fileOpsViewModel.renameFolder(context, folderPath, newName)
-                    } else if (folderPath != null) {
-                        pendingFolderRename = folderPath to newName
-                        showAllFilesAccessDialog = true
+                    if (folderPath != null) {
+                        withAllFilesAccess("Android only lets apps rename folders with \"All files access\".") {
+                            fileOpsViewModel.renameFolder(context, folderPath, newName)
+                        }
                     } else {
                         Toast.makeText(context, "Could not determine folder path.", Toast.LENGTH_SHORT).show()
                     }
@@ -1010,7 +1052,12 @@ fun VideoListScreen(
                     val video = if (selectedFolder != null) selectedVideos.firstOrNull() 
                                else (videosByFolder[selectedFolders.first()] ?: emptyList()).firstOrNull()
                     if (video != null) {
-                        fileOpsViewModel.renameVideo(context, Uri.parse(video.uri), newName)
+                        val rename = { fileOpsViewModel.renameVideo(context, Uri.parse(video.uri), newName) }
+                        withAllFilesAccess(
+                            reason = "With \"All files access\" PrismPlay can rename videos without asking you to confirm every time.",
+                            fallback = rename,
+                            action = rename
+                        )
                     }
                 }
                 showRenameDialog = false

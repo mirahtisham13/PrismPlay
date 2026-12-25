@@ -316,6 +316,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // While a video plays, the volume buttons drive the player's own volume bar
+    // (including boost above 100%) instead of opening the system volume panel.
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val code = event.keyCode
+        if (com.prismplay.ui.common.PlayerVolumeKeys.active && !isInPictureInPictureMode &&
+            (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                com.prismplay.ui.common.PlayerVolumeKeys.press(
+                    if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP) 1 else -1
+                )
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

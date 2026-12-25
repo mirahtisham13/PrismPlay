@@ -16,7 +16,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.prismplay.ui.common.components.LiquidGlassSurface
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /**
  * Reusable dialog for renaming files/folders or naming a new folder.
@@ -50,12 +54,16 @@ fun CustomRenameDialog(
             dismissOnClickOutside = true
         )
     ) {
-        LiquidGlassSurface(
+        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight(),
             shape = RoundedCornerShape(28.dp),
-            strong = true
+            // Solid card so the dialog is always readable over the list behind it.
+            color = if (dark) Color(0xFF1C1C1E) else Color.White,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.10f else 0.06f)),
+            shadowElevation = 12.dp
         ) {
             Column(
                 modifier = Modifier
@@ -99,15 +107,29 @@ fun CustomRenameDialog(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    // Select the whole name and open the keyboard straight away.
+                    textFieldState.edit { selection = androidx.compose.ui.text.TextRange(0, length) }
+                    focusRequester.requestFocus()
+                }
+                val fieldFill = if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
                 OutlinedTextField(
                     state = textFieldState,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
                     shape = RoundedCornerShape(16.dp),
                     placeholder = { Text(placeholder) },
                     lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
+                    textStyle = MaterialTheme.typography.bodyLarge,
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = fieldFill,
+                        unfocusedContainerColor = fieldFill,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                         cursorColor = MaterialTheme.colorScheme.primary
                     )
                 )

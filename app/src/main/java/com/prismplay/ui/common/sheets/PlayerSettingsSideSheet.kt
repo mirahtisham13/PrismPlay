@@ -1,6 +1,7 @@
 package com.prismplay.ui.common.sheets
 
 import com.prismplay.ui.common.components.playerSheetBackground
+import com.prismplay.ui.common.components.playerOptionColor
 import com.prismplay.ui.common.components.LiquidGlassSwitch
 
 import android.content.res.Configuration
@@ -219,7 +220,7 @@ fun PlayerSettingsSideSheet(
                             .fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
                             .background(
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.25f),
+                                color = playerOptionColor(),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .padding(4.dp),
@@ -1189,7 +1190,8 @@ private fun InformationTab(
             SingleVideoInformationContent(
                 video = video,
                 modifier = Modifier.fillMaxWidth(),
-                isScrollable = false
+                isScrollable = false,
+                inPlayerMenu = true
             )
         } else {
             Box(
@@ -1227,7 +1229,7 @@ private fun SheetCard(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+            containerColor = playerOptionColor(),
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
@@ -1239,7 +1241,7 @@ private fun SheetCard(content: @Composable ColumnScope.() -> Unit) {
 private fun SheetDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 52.dp),
-        color = MaterialTheme.colorScheme.outlineVariant
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     )
 }
 

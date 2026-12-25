@@ -38,3 +38,13 @@ fun Modifier.playerSheetBackground(shape: Shape): Modifier {
         onDrawSurface = { drawRect(card.copy(alpha = 0.70f)) }
     )
 }
+
+/**
+ * Fill for option cards and tab rows inside the player's menus. It sits one step above
+ * [playerSheetBackground] (like grouped rows in iOS), so options stand out clearly.
+ */
+@Composable
+fun playerOptionColor(): Color {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return if (dark) Color(0xFF2C2C2E).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.95f)
+}

@@ -46,6 +46,7 @@ fun CustomSeekbar(
     seekbarStyle: String = "standard",
     isPaused: Boolean = false,
     bufferedDuration: Float = 0f,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val safeDuration = duration.coerceAtLeast(0.1f)
@@ -68,7 +69,8 @@ fun CustomSeekbar(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .pointerInput(Unit) {
+            .pointerInput(enabled, safeDuration) {
+                if (!enabled) return@pointerInput
                 detectTapGestures { offset ->
                     val targetPos = ((offset.x / size.width) * safeDuration).coerceIn(0f, safeDuration)
                     latestInteractionPos = targetPos
@@ -81,7 +83,8 @@ fun CustomSeekbar(
                     }
                 }
             }
-            .pointerInput(Unit) {
+            .pointerInput(enabled, safeDuration) {
+                if (!enabled) return@pointerInput
                 detectDragGestures(
                     onDragStart = { offset ->
                         val targetPos = ((offset.x / size.width) * safeDuration).coerceIn(0f, safeDuration)

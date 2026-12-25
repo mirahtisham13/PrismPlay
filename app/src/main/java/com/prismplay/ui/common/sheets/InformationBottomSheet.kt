@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.prismplay.data.mediainfo.MediaInfoOps
 import com.prismplay.data.mediainfo.MediaInfoParser
 import com.prismplay.domain.model.Video
+import com.prismplay.ui.common.components.playerOptionColor
 import com.prismplay.ui.screen.videolist.components.video.VideoThumbnail
 import com.prismplay.util.formatDate
 import com.prismplay.util.formatDuration
@@ -178,8 +179,12 @@ fun InformationBottomSheet(
 fun SingleVideoInformationContent(
     video: Video,
     modifier: Modifier = Modifier,
-    isScrollable: Boolean = true
+    isScrollable: Boolean = true,
+    inPlayerMenu: Boolean = false
 ) {
+    // Inside the player's settings menu the cards follow the menu's own flat card style.
+    val cardColor = if (inPlayerMenu) playerOptionColor() else MaterialTheme.colorScheme.surfaceContainerHigh
+    val cardElevation = CardDefaults.elevatedCardElevation(defaultElevation = if (inPlayerMenu) 0.dp else 1.dp)
     val context = LocalContext.current
     var fullMediaInfoText by remember(video.uri) { mutableStateOf<String?>(null) }
     var isLoadingInfo by remember(video.uri) { mutableStateOf(false) }
@@ -209,9 +214,8 @@ fun SingleVideoInformationContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            ),
+            colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+                elevation = cardElevation,
             shape = RoundedCornerShape(16.dp)
         ) {
             Row(
@@ -284,7 +288,37 @@ fun SingleVideoInformationContent(
         var selectedTab by remember { mutableStateOf(0) }
         val tabs = listOf("Overview", "Video", "Audio", "Subtitles")
 
-        SingleChoiceSegmentedButtonRow(
+        if (inPlayerMenu) {
+            // Same pill tab row as the player settings menu above it.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .background(playerOptionColor(), RoundedCornerShape(12.dp))
+                    .padding(4.dp)
+            ) {
+                tabs.forEachIndexed { index, title ->
+                    val selected = selectedTab == index
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { selectedTab = index },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp)
@@ -347,7 +381,8 @@ fun SingleVideoInformationContent(
                     when (selectedTab) {
                         0 -> {
                             ElevatedCard(
-                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+                elevation = cardElevation,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -383,7 +418,8 @@ fun SingleVideoInformationContent(
                             if (otherSections.isNotEmpty()) {
                                 otherSections.forEach { section ->
                                     ElevatedCard(
-                                        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+                elevation = cardElevation,
                                         shape = RoundedCornerShape(16.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
@@ -411,7 +447,8 @@ fun SingleVideoInformationContent(
                         }
                         1 -> {
                             ElevatedCard(
-                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+                elevation = cardElevation,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -451,7 +488,8 @@ fun SingleVideoInformationContent(
                         }
                         2 -> {
                             ElevatedCard(
-                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+                elevation = cardElevation,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -488,7 +526,8 @@ fun SingleVideoInformationContent(
                         }
                         3 -> {
                             ElevatedCard(
-                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+                elevation = cardElevation,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -539,7 +578,8 @@ fun SingleVideoInformationContent(
         } else {
             // Fallback default single video details card
             ElevatedCard(
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+                elevation = cardElevation,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {

@@ -556,7 +556,8 @@ fun PlayerControls(
                     if (isLocked) {
                         awaitPointerEventScope {
                             while (true) {
-                                val event = awaitPointerEvent()
+                                // Initial pass: swallow touches before the seek bar inside can see them.
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
                                 event.changes.forEach { it.consume() }
                             }
                         }
@@ -598,6 +599,7 @@ fun PlayerControls(
                         onDraggingChanged(isDragging)
                     },
                     seekbarStyle = seekBarStyle,
+                    enabled = !isLocked,
                     isPaused = !isPlaying,
                     bufferedDuration = 0f,
                     modifier = Modifier.weight(1f).fillMaxHeight()

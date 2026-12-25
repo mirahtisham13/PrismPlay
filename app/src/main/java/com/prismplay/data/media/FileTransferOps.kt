@@ -61,6 +61,39 @@ object FileTransferOps {
         }
     }
 
+    /** True when PrismPlay may read and write any file in shared storage ("All files access"). */
+    fun hasAllFilesAccess(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()
+
+    /** Plain file-to-file copy with progress, cancellation and cleanup of a partial file. */
+    private fun copyFileWithProgress(
+        source: File,
+        dest: File,
+        isCancelled: () -> Boolean,
+        onProgress: (Int) -> Unit
+    ) {
+        try {
+            FileInputStream(source).channel.use { src ->
+                FileOutputStream(dest).channel.use { dst ->
+                    val size = src.size()
+                    var transferred = 0L
+                    while (transferred < size) {
+                        if (isCancelled()) throw CancellationException("Operation cancelled by user")
+                        val count = src.transferTo(transferred, (4L * 1024 * 1024).coerceAtMost(size - transferred), dst)
+                        if (count <= 0) break
+                        transferred += count
+                        if (size > 0) onProgress(((transferred * 100) / size).toInt().coerceIn(0, 100))
+                    }
+                    if (transferred < size) throw java.io.IOException("Copy stopped early")
+                }
+            }
+            dest.setLastModified(source.lastModified())
+        } catch (e: Exception) {
+            dest.delete()
+            throw e
+        }
+    }
+
     fun tryDirectMove(source: File, dest: File): Boolean {
         return try {
             source.renameTo(dest)
@@ -120,6 +153,21 @@ object FileTransferOps {
                 } else {
                     throw Exception("File already exists at destination")
                 }
+            }
+
+            // 0. With "All files access" work on the files directly: works for any folder
+            //    and never shows a system confirmation.
+            if (hasAllFilesAccess()) {
+                if (!destDir.exists() && !destDir.mkdirs()) throw Exception("Could not create the destination folder")
+                if (!sourceFile.renameTo(destFile)) {
+                    // Different storage volume: copy, then remove the original.
+                    copyFileWithProgress(sourceFile, destFile, isCancelled, onProgress)
+                    if (!sourceFile.delete()) Log.w("FileTransferOps", "Copied but could not delete ${sourceFile.path}")
+                }
+                triggerMediaScanFast(context, destFile.absolutePath)
+                triggerMediaScanFast(context, sourceFile.absolutePath)
+                onProgress(100)
+                return@withContext Result.success(MoveResult(destFile.absolutePath, true))
             }
 
             // 1. Android 10+: Try updating MediaStore RELATIVE_PATH directly (Atomic instant move on same volume)
@@ -224,6 +272,14 @@ object FileTransferOps {
                 } else {
                     throw Exception("File already exists at destination")
                 }
+            }
+
+            if (hasAllFilesAccess()) {
+                if (!destDir.exists() && !destDir.mkdirs()) throw Exception("Could not create the destination folder")
+                copyFileWithProgress(sourceFile, destFile, isCancelled, onProgress)
+                triggerMediaScanFast(context, destFile.absolutePath)
+                onProgress(100)
+                return@withContext Result.success(destFile.absolutePath)
             }
 
             val resolver = context.contentResolver
