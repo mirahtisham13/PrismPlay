@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5 (2026-12-31)
+
+### Fixed
+- **Overlay corner offset** now moves the time and battery boxes sideways only, inwards from the screen edges.
+- **Player menus:** opening subtitles, audio, settings, chapters, decoder, custom aspect or the queue hides the controls behind it; they come back when the menu closes. While adjusting the corner offset in the player menu you can now see the boxes move.
+
 ## 1.4 (2026-12-31)
 
 ### New

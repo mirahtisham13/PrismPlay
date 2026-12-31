@@ -612,6 +612,24 @@ fun PlayerScreen(
         }
     }
 
+    // While any menu (subtitles, audio, settings, chapters, decoder, aspect, queue...) is open,
+    // the controls behind it are hidden; they come back when the last menu closes.
+    val anyMenuOpen = showSubtitleSettingsSideSheet || showAudioSettingsSideSheet ||
+        showPlayerSettingsSideSheet || showChaptersSideSheet || showDecoderSideSheet ||
+        showImportSubtitleDialog || showCustomAspectDialog || isQueueVisible
+    var controlsHiddenForMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(anyMenuOpen) {
+        if (anyMenuOpen) {
+            if (controlsVisible) {
+                controlsHiddenForMenu = true
+                controlsVisible = false
+            }
+        } else if (controlsHiddenForMenu) {
+            controlsHiddenForMenu = false
+            controlsVisible = true
+        }
+    }
+
     // Auto-hide controls after 3 seconds of inactivity during active playback, unless actively seeking
     LaunchedEffect(controlsVisible, isPlaying, isDragging) {
         if (controlsVisible && isPlaying && !isDragging) {
@@ -1466,13 +1484,12 @@ private fun PersistentTopBar(
         }
     }
 
-    // Both boxes move the same distance away from their own corner (down and inwards).
+    // Both boxes move the same distance inwards from their own side (left box right, right box left).
     val offset = cornerOffset.coerceAtLeast(0).dp
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
-            .padding(top = offset)
     ) {
         // ALWAYS show the time overlay on the top left
         Box(

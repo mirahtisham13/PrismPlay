@@ -276,7 +276,7 @@ fun PlayerInterfaceSettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Moves the time and battery boxes away from their corners by the same amount",
+                        text = "Moves the time and battery boxes inwards from the screen edges by the same amount",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
