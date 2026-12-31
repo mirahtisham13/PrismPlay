@@ -44,6 +44,8 @@ data class PlaybackSettings(
     val fullScreenMode: FullScreenMode = FullScreenMode.AUTO_SWITCH,
     val softButtonMode: SoftButtonMode = SoftButtonMode.AUTO_HIDE,
     val showBatteryClockOverlay: Boolean = true,
+    /** Distance in dp of the time and battery overlay from its screen corner (same for both). */
+    val overlayCornerOffset: Int = 0,
     val pauseWhenObstructed: Boolean = false,
     val showRemainingTime: Boolean = true,
     val useSystemCaptionStyle: Boolean = false,

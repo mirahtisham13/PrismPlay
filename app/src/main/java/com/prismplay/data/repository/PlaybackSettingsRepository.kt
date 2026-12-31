@@ -147,6 +147,7 @@ class PlaybackSettingsRepository private constructor(context: Context) {
                 SoftButtonMode.HIDE
             },
             showBatteryClockOverlay = prefs.getBoolean("show_battery_clock_overlay", true),
+            overlayCornerOffset = prefs.getInt("overlay_corner_offset", 0),
             pauseWhenObstructed = prefs.getBoolean("pause_when_obstructed", false),
             showRemainingTime = prefs.getBoolean("show_remaining_time", true),
             useSystemCaptionStyle = prefs.getBoolean("use_system_caption_style", false),
@@ -312,6 +313,7 @@ class PlaybackSettingsRepository private constructor(context: Context) {
                 putString("fullscreen_mode", updated.fullScreenMode.name)
                 putString("soft_button_mode", updated.softButtonMode.name)
                 putBoolean("show_battery_clock_overlay", updated.showBatteryClockOverlay)
+                putInt("overlay_corner_offset", updated.overlayCornerOffset)
                 putBoolean("pause_when_obstructed", updated.pauseWhenObstructed)
                 putBoolean("show_remaining_time", updated.showRemainingTime)
                 putBoolean("use_system_caption_style", updated.useSystemCaptionStyle)
@@ -426,6 +428,10 @@ class PlaybackSettingsRepository private constructor(context: Context) {
 
     suspend fun updateSoftButtonMode(mode: SoftButtonMode) {
         updatePlaybackSettings { it.copy(softButtonMode = mode) }
+    }
+
+    suspend fun updateOverlayCornerOffset(offset: Int) {
+        updatePlaybackSettings { it.copy(overlayCornerOffset = offset.coerceIn(0, 40)) }
     }
 
     suspend fun updateShowBatteryClockOverlay(show: Boolean) {

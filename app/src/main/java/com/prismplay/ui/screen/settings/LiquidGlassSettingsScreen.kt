@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Brightness7
 import androidx.compose.material.icons.filled.Colorize
@@ -124,6 +125,20 @@ fun LiquidGlassSettingsScreen(onNavigateBack: () -> Unit) {
                 SectionLabel("Player controls style")
                 StylePicker(config.controlsStyle) { style -> update { it.copy(controlsStyle = style) } }
                 NoteCard("Any style but Solid draws the video in a TextureView so the controls can see it. Pick Solid if playback stutters.")
+            }
+
+            IosSection {
+                SectionLabel("Battery")
+                SettingToggleCard(
+                    icon = Icons.Default.BatterySaver,
+                    title = "Solid style on low battery",
+                    subtitle = "Below ${com.prismplay.ui.common.components.LOW_BATTERY_PERCENT}% battery, or when Battery Saver is on, the tab bar and player switch to Solid to save power",
+                    checked = config.lowBatterySolid,
+                    onCheckedChange = { on -> update { it.copy(lowBatterySolid = on) } }
+                )
+                if (config.lowBatterySolid && com.prismplay.ui.common.components.rememberLowPowerActive()) {
+                    NoteCard("Battery is low right now, so the tab bar and player are using Solid. Your chosen styles come back when you charge.")
+                }
             }
 
             IosSection {

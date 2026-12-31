@@ -1,5 +1,9 @@
 package com.prismplay.ui.common
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.app.Activity
 import com.prismplay.ui.common.components.CustomSeekbar
 import com.prismplay.util.findActivity
@@ -107,6 +111,8 @@ fun PlayerControls(
     onScreenshotClick: () -> Unit = {},
     isLocked: Boolean = false,
     onUnlockClick: () -> Unit = {},
+    /** Reports how far (px) the bottom panel's top edge is from the bottom of the screen. */
+    onBottomPanelHeight: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Inside real glass the inner circles go light so the bent video shows through them.
@@ -547,6 +553,10 @@ fun PlayerControls(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomStart)
+                .onGloballyPositioned { coords ->
+                    val rootHeight = coords.findRootCoordinates().size.height
+                    onBottomPanelHeight((rootHeight - coords.positionInRoot().y).roundToInt().coerceAtLeast(0))
+                }
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
         ) {

@@ -45,6 +45,8 @@ fun ComposeSubtitleOverlay(
     isSubtitleBold: Boolean = false,
     isSubtitleGestureEnabled: Boolean = true,
     verticalOffsetFraction: Float = 0f,
+    /** Space (px) the player controls take at the bottom while visible; subtitles stay above it. */
+    controlsBottomInsetPx: Int = 0,
     onVerticalOffsetFractionChanged: (Float) -> Unit,
     onSeekNext: () -> Unit,
     onSeekPrev: () -> Unit,
@@ -107,12 +109,20 @@ fun ComposeSubtitleOverlay(
         val maxHeightPx = constraints.maxHeight.toFloat()
         // Offset fraction starts at bottom screen boundary (e.g. 0 = bottom, 0.5 = middle)
         val externalOffsetPx = -verticalOffsetFraction * maxHeightPx
+        // Lift only as much as needed: if the user already moved the subtitles up, use that height.
+        val userRaisePx = verticalOffsetFraction * maxHeightPx
+        val liftTarget = (controlsBottomInsetPx - userRaisePx).coerceAtLeast(0f)
+        val liftPx by animateFloatAsState(
+            targetValue = liftTarget,
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = 500f),
+            label = "subtitleControlsLift"
+        )
 
         if (subtitleText.isNotEmpty()) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .offset { IntOffset(0, (animatedOffsetY + externalOffsetPx).roundToInt()) }
+                    .offset { IntOffset(0, (animatedOffsetY + externalOffsetPx - liftPx).roundToInt()) }
                     .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
                     .wrapContentSize()
                     .pointerInput(isSubtitleGestureEnabled) {

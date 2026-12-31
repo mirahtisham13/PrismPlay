@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4 (2026-12-31)
+
+### New
+- **Subtitles stay visible:** when the player controls are showing, subtitles move up above the progress bar and slide back down when the controls hide.
+- **Overlay corner offset:** one slider moves the time and battery boxes away from their corners by the same amount (player menu → Overlays, or Settings → Player Interface).
+- **Low battery mode:** at 20% battery or below (not charging), or when Battery Saver is on, the tab bar and player switch to the Solid style to save power. Turn it off in Settings → Liquid Glass → Battery.
+
 ## 1.3 (2026-12-26)
 
 ### New

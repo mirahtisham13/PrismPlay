@@ -35,7 +35,9 @@ data class LiquidGlassConfig(
     val shadow: Boolean = true,
     val liquidSelection: Boolean = true,
     val dragToSwitch: Boolean = true,
-    val accentIcons: Boolean = true
+    val accentIcons: Boolean = true,
+    /** Below 20% battery (not charging) or in Battery Saver, use Solid for the tab bar and player. */
+    val lowBatterySolid: Boolean = true
 ) {
     companion object {
         val Default = LiquidGlassConfig()
@@ -86,7 +88,8 @@ class LiquidGlassSettingsRepository private constructor(context: Context) {
             shadow = prefs.getBoolean("shadow", d.shadow),
             liquidSelection = prefs.getBoolean("liquid_selection", d.liquidSelection),
             dragToSwitch = prefs.getBoolean("drag_to_switch", d.dragToSwitch),
-            accentIcons = prefs.getBoolean("accent_icons", d.accentIcons)
+            accentIcons = prefs.getBoolean("accent_icons", d.accentIcons),
+            lowBatterySolid = prefs.getBoolean("low_battery_solid", d.lowBatterySolid)
         )
     }
 
@@ -107,6 +110,7 @@ class LiquidGlassSettingsRepository private constructor(context: Context) {
             .putBoolean("liquid_selection", c.liquidSelection)
             .putBoolean("drag_to_switch", c.dragToSwitch)
             .putBoolean("accent_icons", c.accentIcons)
+            .putBoolean("low_battery_solid", c.lowBatterySolid)
             .apply()
     }
 

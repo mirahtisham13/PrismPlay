@@ -179,6 +179,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepo.updateSoftButtonMode(mode) }
     }
 
+    fun updateOverlayCornerOffset(offset: Int) {
+        viewModelScope.launch { settingsRepo.updateOverlayCornerOffset(offset) }
+    }
+
     fun updateShowBatteryClockOverlay(show: Boolean) {
         viewModelScope.launch { settingsRepo.updateShowBatteryClockOverlay(show) }
     }

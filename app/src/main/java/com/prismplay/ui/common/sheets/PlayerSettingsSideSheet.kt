@@ -87,6 +87,7 @@ fun PlayerSettingsSideSheet(
     onUpdateShowNextPrevButtons: (Boolean) -> Unit = {},
     onUpdateShowRemainingTime: (Boolean) -> Unit = {},
     onUpdateShowBatteryClockOverlay: (Boolean) -> Unit = {},
+    onUpdateOverlayCornerOffset: (Int) -> Unit = {},
     onUpdatePauseWhenObstructed: (Boolean) -> Unit = {},
     onUpdateKeepAwakeAlways: (Boolean) -> Unit = {},
     onUpdateShowControlGradients: (Boolean) -> Unit = {},
@@ -313,6 +314,7 @@ fun PlayerSettingsSideSheet(
                                 playbackSettings = playbackSettings,
                                 onUpdateShowRemainingTime = onUpdateShowRemainingTime,
                                 onUpdateShowBatteryClockOverlay = onUpdateShowBatteryClockOverlay,
+                                onUpdateOverlayCornerOffset = onUpdateOverlayCornerOffset,
                                 onUpdateShowControlGradients = onUpdateShowControlGradients,
                                 onUpdateIsAmbientModeEnabled = onUpdateIsAmbientModeEnabled,
                                 onUpdateAmbientBlurStyle = onUpdateAmbientBlurStyle
@@ -1020,6 +1022,7 @@ private fun OverlaysTab(
     playbackSettings: PlaybackSettings,
     onUpdateShowRemainingTime: (Boolean) -> Unit,
     onUpdateShowBatteryClockOverlay: (Boolean) -> Unit,
+    onUpdateOverlayCornerOffset: (Int) -> Unit = {},
     onUpdateShowControlGradients: (Boolean) -> Unit = {},
     onUpdateIsAmbientModeEnabled: (Boolean) -> Unit = {},
     onUpdateAmbientBlurStyle: (com.prismplay.data.repository.AmbientBlurStyle) -> Unit = {}
@@ -1133,6 +1136,24 @@ private fun OverlaysTab(
                 checked = playbackSettings.showBatteryClockOverlay,
                 onCheckedChange = onUpdateShowBatteryClockOverlay
             )
+
+            if (playbackSettings.showBatteryClockOverlay) {
+                // One value for both boxes: each moves this far from its own corner.
+                Column(modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 10.dp)) {
+                    Text(
+                        text = "Corner offset: ${playbackSettings.overlayCornerOffset} dp",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    StepSlider(
+                        value = playbackSettings.overlayCornerOffset.toFloat(),
+                        onValueChange = { onUpdateOverlayCornerOffset(it.roundToInt()) },
+                        valueRange = 0f..40f,
+                        step = 1f,
+                        defaultValue = 0f
+                    )
+                }
+            }
 
             SheetDivider()
 

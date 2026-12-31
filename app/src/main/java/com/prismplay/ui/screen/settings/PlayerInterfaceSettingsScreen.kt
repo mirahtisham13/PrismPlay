@@ -265,6 +265,30 @@ fun PlayerInterfaceSettingsScreen(
                 onCheckedChange = { settingsViewModel.updateShowBatteryClockOverlay(it) }
             )
 
+            if (playbackSettings.showBatteryClockOverlay) {
+                // One value for both boxes: each moves this far from its own corner.
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "Overlay corner offset: ${playbackSettings.overlayCornerOffset} dp",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Moves the time and battery boxes away from their corners by the same amount",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    androidx.compose.material3.Slider(
+                        value = playbackSettings.overlayCornerOffset.toFloat(),
+                        onValueChange = { settingsViewModel.updateOverlayCornerOffset(kotlin.math.round(it).toInt()) },
+                        valueRange = 0f..40f,
+                        steps = 39
+                    )
+                }
+            }
+
             SettingToggleCard(
                 icon = Icons.Default.Gradient,
                 title = "Controls Backdrop Dimming",

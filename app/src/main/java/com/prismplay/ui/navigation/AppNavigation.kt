@@ -119,7 +119,15 @@ fun AppNavigation(
     val glassConfig by glassSettings.config.collectAsStateWithLifecycle()
     // Reduce motion turns off the droplet animation and swaps slides for quick fades.
     val reduceMotion = uiCustomization.reduceMotion
-    val effectiveGlass = if (reduceMotion) glassConfig.copy(liquidSelection = false) else glassConfig
+    // Low battery (or Battery Saver): switch the tab bar and player to Solid to save power.
+    val lowPower = com.prismplay.ui.common.components.rememberLowPowerActive()
+    val powerGlass = if (glassConfig.lowBatterySolid && lowPower) {
+        glassConfig.copy(
+            navBarStyle = com.prismplay.data.repository.GlassStyle.SOLID,
+            controlsStyle = com.prismplay.data.repository.GlassStyle.SOLID
+        )
+    } else glassConfig
+    val effectiveGlass = if (reduceMotion) powerGlass.copy(liquidSelection = false) else powerGlass
     CompositionLocalProvider(LocalLiquidGlassConfig provides effectiveGlass) {
         NavHost(
             navController = navController,
@@ -422,6 +430,7 @@ fun AppNavigation(
                     onUpdateShowNextPrevButtons = { settingsViewModel.updateShowNextPrevButtons(it) },
                     onUpdateShowRemainingTime = { settingsViewModel.updateShowRemainingTime(it) },
                     onUpdateShowBatteryClockOverlay = { settingsViewModel.updateShowBatteryClockOverlay(it) },
+                    onUpdateOverlayCornerOffset = { settingsViewModel.updateOverlayCornerOffset(it) },
                     onUpdatePauseWhenObstructed = { settingsViewModel.updatePauseWhenObstructed(it) },
                     onUpdateKeepAwakeAlways = { settingsViewModel.updateKeepAwakeAlways(it) },
                     onUpdateShowControlGradients = { settingsViewModel.updateShowControlGradients(it) },

@@ -174,6 +174,7 @@ fun PlayerScreen(
     onUpdateShowNextPrevButtons: (Boolean) -> Unit = {},
     onUpdateShowRemainingTime: (Boolean) -> Unit = {},
     onUpdateShowBatteryClockOverlay: (Boolean) -> Unit = {},
+    onUpdateOverlayCornerOffset: (Int) -> Unit = {},
     onUpdatePauseWhenObstructed: (Boolean) -> Unit = {},
     onUpdateKeepAwakeAlways: (Boolean) -> Unit = {},
 
@@ -251,6 +252,8 @@ fun PlayerScreen(
     }
 
     var controlsVisible by remember { mutableStateOf(true) }
+    // Height of the player controls' bottom panel, reported by PlayerControls.
+    var controlsBottomInset by remember { mutableIntStateOf(0) }
     var isLocked by remember { mutableStateOf(false) }
     var showUnlockButton by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
@@ -621,7 +624,10 @@ fun PlayerScreen(
         modifier = modifier.fillMaxSize()
     ) {
         val currentOnSurfaceReady by rememberUpdatedState(onSurfaceReady)
-        val useGlassVideo = LocalLiquidGlassConfig.current.controlsStyle.supported() != GlassStyle.SOLID
+        // Decided once when the player opens: if low-battery mode switches the style mid-video,
+        // the video view is not rebuilt (that would interrupt playback); controls just turn solid.
+        val glassVideoNow = LocalLiquidGlassConfig.current.controlsStyle.supported() != GlassStyle.SOLID
+        val useGlassVideo = remember { glassVideoNow }
         val videoBackdrop = rememberLayerBackdrop()
         val glassBackdrop = if (useGlassVideo) videoBackdrop else null
 
@@ -784,6 +790,8 @@ fun PlayerScreen(
                             isSubtitleBold = playbackSettings.isSubtitleBold,
                             isSubtitleGestureEnabled = playbackSettings.subtitleGesturesEnabled,
                             verticalOffsetFraction = playbackSettings.subtitleVerticalOffset,
+                            // While the controls show, keep subtitles above the progress bar.
+                            controlsBottomInsetPx = if (controlsVisible && !isLocked && !isFrameCaptureMode) controlsBottomInset else 0,
                             onVerticalOffsetFractionChanged = { offset ->
                                 onUpdateSubtitleVerticalOffset(offset)
                             },
@@ -809,7 +817,8 @@ fun PlayerScreen(
                                 duration = duration,
                                 currentPosition = currentPosition,
                                 showRemainingTime = playbackSettings.showRemainingTime,
-                                showBatteryClock = playbackSettings.showBatteryClockOverlay
+                                showBatteryClock = playbackSettings.showBatteryClockOverlay,
+                                cornerOffset = playbackSettings.overlayCornerOffset
                             )
                         }
 
@@ -894,6 +903,7 @@ fun PlayerScreen(
                                         isLocked = false
                                         controlsVisible = true
                                     },
+                                    onBottomPanelHeight = { controlsBottomInset = it },
                                     currentAspectMode = playbackSettings.aspectMode,
                                     isBackgroundPlayEnabled = playbackSettings.backgroundPlayEnabled,
                                     onBackgroundPlayClick = {
@@ -1076,6 +1086,7 @@ fun PlayerScreen(
                 onUpdateShowNextPrevButtons = onUpdateShowNextPrevButtons,
                 onUpdateShowRemainingTime = onUpdateShowRemainingTime,
                 onUpdateShowBatteryClockOverlay = onUpdateShowBatteryClockOverlay,
+                onUpdateOverlayCornerOffset = onUpdateOverlayCornerOffset,
                 onUpdatePauseWhenObstructed = onUpdatePauseWhenObstructed,
                 onUpdateKeepAwakeAlways = onUpdateKeepAwakeAlways,
                 onUpdateShowControlGradients = onUpdateShowControlGradients,
@@ -1415,6 +1426,7 @@ private fun PersistentTopBar(
     currentPosition: Long,
     showRemainingTime: Boolean,
     showBatteryClock: Boolean,
+    cornerOffset: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1454,16 +1466,19 @@ private fun PersistentTopBar(
         }
     }
 
+    // Both boxes move the same distance away from their own corner (down and inwards).
+    val offset = cornerOffset.coerceAtLeast(0).dp
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
+            .padding(top = offset)
     ) {
         // ALWAYS show the time overlay on the top left
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 16.dp)
+                .padding(start = 16.dp + offset)
                 .topTabGlass()
                 .padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
@@ -1490,7 +1505,7 @@ private fun PersistentTopBar(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 16.dp)
+                    .padding(end = 16.dp + offset)
                     .topTabGlass()
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
